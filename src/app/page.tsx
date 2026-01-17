@@ -43,6 +43,12 @@ Je důležité rozumět základním principům, které stojí za těmito inovace
 Tato transformace přináší jak obrovské příležitosti, tak i výzvy, kterým musíme čelit. Například etické otázky spojené s autonomními systémy a ochranou soukromí.
 Vzdělávání a adaptace pracovní síly budou klíčové pro úspěšnou integraci těchto technologií do našich životů. Děkuji za pozornost a těším se na vás u dalšího videa.`;
 
+const getYouTubeVideoId = (url: string): string | null => {
+  const regex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+  const match = url.match(regex);
+  return match ? match[1] : null;
+};
+
 export default function TranscriptionPage() {
   const [url, setUrl] = useState('');
   const [status, setStatus] = useState<Status>('idle');
@@ -64,6 +70,8 @@ export default function TranscriptionPage() {
     }
   }, []);
 
+  const videoId = useMemo(() => getYouTubeVideoId(url), [url]);
+
   const wordCount = useMemo(() => {
     return result?.transcript.split(/\s+/).filter(Boolean).length || 0;
   }, [result]);
@@ -73,17 +81,10 @@ export default function TranscriptionPage() {
     return Math.ceil(wordCount / 200); // Average reading speed of 200 WPM
   }, [wordCount]);
 
-  const getYouTubeVideoId = (url: string): string | null => {
-    const regex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-    const match = url.match(regex);
-    return match ? match[1] : null;
-  };
-
   const handleProcessVideo = async () => {
     setError(null);
     setResult(null);
     setStatus('processing');
-    const videoId = getYouTubeVideoId(url);
 
     if (!videoId) {
       setError('Neplatná URL adresa YouTube videa. Zkontrolujte prosím formát.');
@@ -202,6 +203,21 @@ export default function TranscriptionPage() {
                     </Select>
                   </div>
                 </div>
+
+                {videoId && (
+                  <div className="mt-4 aspect-video overflow-hidden rounded-lg border shadow-sm">
+                    <iframe
+                      key={videoId}
+                      width="100%"
+                      height="100%"
+                      src={`https://www.youtube.com/embed/${videoId}`}
+                      title="Přehrávač videa YouTube"
+                      frameBorder="0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    ></iframe>
+                  </div>
+                )}
 
                 <Button onClick={handleProcessVideo} disabled={isLoading || !url} className="w-full">
                   {isLoading ? (
