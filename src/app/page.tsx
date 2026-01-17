@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Header } from '@/components/Header';
 import { YoutubeIcon } from '@/components/icons';
 import { Loader2, FileText, Languages, AlertCircle, Clock, ClipboardCopy, Trash2, History } from 'lucide-react';
+import { transcribeVideo } from '@/ai/flows/transcribe-video';
 
 type Status = 'idle' | 'processing' | 'success' | 'error';
 
@@ -37,11 +38,6 @@ type HistoryItem = {
   title: string;
   url: string;
 };
-
-const mockTranscript = `Vítejte u dnešního videa. Dnes se podíváme na nejnovější trendy v oblasti umělé inteligence a jejich dopad na naši společnost. Technologie postupuje neuvěřitelným tempem.
-Je důležité rozumět základním principům, které stojí za těmito inovacemi. Neuronové sítě, strojové učení a zpracování přirozeného jazyka jsou klíčovými oblastmi, které pohánějí tento vývoj.
-Tato transformace přináší jak obrovské příležitosti, tak i výzvy, kterým musíme čelit. Například etické otázky spojené s autonomními systémy a ochranou soukromí.
-Vzdělávání a adaptace pracovní síly budou klíčové pro úspěšnou integraci těchto technologií do našich životů. Děkuji za pozornost a těším se na vás u dalšího videa.`;
 
 const getYouTubeVideoId = (url: string): string | null => {
   const regex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
@@ -92,38 +88,46 @@ export default function TranscriptionPage() {
       return;
     }
 
-    setProgress({ value: 10, message: 'Analyzuji video...' });
-
-    await new Promise(res => setTimeout(res, 1000));
-    setProgress({ value: 30, message: 'Stahuji audio stopu...' });
-
-    await new Promise(res => setTimeout(res, 2000));
-    setProgress({ value: 60, message: 'Přepisuji zvuk na text...' });
-
-    await new Promise(res => setTimeout(res, 3000));
-
-    const newResult: VideoResult = {
-      id: videoId,
-      title: `Název Mock Videa - ${videoId.slice(0, 5)}`,
-      duration: '10:32',
-      transcript: mockTranscript,
-      wordCount: mockTranscript.split(/\s+/).filter(Boolean).length,
-      readingTime: Math.ceil(mockTranscript.split(/\s+/).filter(Boolean).length / 200),
-      url,
-    };
-
-    setResult(newResult);
-    setProgress({ value: 100, message: 'Hotovo!' });
-    setStatus('success');
-    
-    // Update history
-    const newHistoryItem = { id: videoId, title: newResult.title, url };
-    const updatedHistory = [newHistoryItem, ...history.filter(item => item.id !== videoId)].slice(0, 5);
-    setHistory(updatedHistory);
     try {
-      localStorage.setItem('transcriptionHistory', JSON.stringify(updatedHistory));
-    } catch (e) {
-      console.error("Failed to save history to localStorage", e);
+      setProgress({ value: 20, message: 'Odesílám požadavek na přepis...' });
+
+      const transcriptionResult = await transcribeVideo({ url });
+      
+      if (!transcriptionResult || !transcriptionResult.transcript) {
+        throw new Error("Přepis se nezdařil. Model nevrátil žádný text.");
+      }
+      
+      const { transcript } = transcriptionResult;
+
+      setProgress({ value: 90, message: 'Zpracovávám výsledek...' });
+      
+      const newResult: VideoResult = {
+        id: videoId,
+        title: `Přepis videa - ${videoId.slice(0, 5)}`,
+        duration: 'N/A',
+        transcript: transcript,
+        wordCount: transcript.split(/\s+/).filter(Boolean).length,
+        readingTime: Math.ceil(transcript.split(/\s+/).filter(Boolean).length / 200),
+        url,
+      };
+
+      setResult(newResult);
+      setProgress({ value: 100, message: 'Hotovo!' });
+      setStatus('success');
+      
+      // Update history
+      const newHistoryItem = { id: videoId, title: newResult.title, url };
+      const updatedHistory = [newHistoryItem, ...history.filter(item => item.id !== videoId)].slice(0, 5);
+      setHistory(updatedHistory);
+      try {
+        localStorage.setItem('transcriptionHistory', JSON.stringify(updatedHistory));
+      } catch (e) {
+        console.error("Failed to save history to localStorage", e);
+      }
+    } catch (e: any) {
+        console.error(e);
+        setError(e.message || 'Při přepisu videa došlo k chybě.');
+        setStatus('error');
     }
   };
 
