@@ -31,11 +31,11 @@ const prompt = ai.definePrompt({
   name: 'transcribeVideoPrompt',
   input: {schema: TranscribeVideoInputSchema},
   output: {schema: TranscribeVideoOutputSchema},
-  prompt: `You are an expert video transcriber. Your task is to provide a clean and accurate transcription of the audio from the provided YouTube video URL.
+  prompt: `You are an expert video transcriber. Your task is to provide a clean and accurate transcription of the audio from the provided YouTube video.
 
-  Video URL: {{{url}}}
+{{media url=url}}
 
-  Please provide only the transcribed text. Do not include any additional commentary or formatting other than paragraphs for readability. If you are unable to access the video or transcribe it, your output for the transcript should reflect that it was not possible.`,
+Please provide only the transcribed text. Do not include any additional commentary or formatting other than paragraphs for readability. If you are unable to access the video or transcribe it, your output for the transcript should reflect that it was not possible.`,
 });
 
 const transcribeVideoFlow = ai.defineFlow(
