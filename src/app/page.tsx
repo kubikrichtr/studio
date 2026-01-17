@@ -37,6 +37,7 @@ type HistoryItem = {
   id: string;
   title: string;
   url: string;
+  transcript: string;
 };
 
 const getYouTubeVideoId = (url: string): string | null => {
@@ -91,7 +92,7 @@ export default function TranscriptionPage() {
     try {
       setProgress({ value: 20, message: 'Odesílám požadavek na přepis...' });
 
-      const transcriptionResult = await transcribeVideo({ url });
+      const transcriptionResult = await transcribeVideo({ url, contentType: 'video/mp4' });
       
       if (!transcriptionResult || !transcriptionResult.transcript) {
         throw new Error("Přepis se nezdařil. Model nevrátil žádný text.");
@@ -116,8 +117,8 @@ export default function TranscriptionPage() {
       setStatus('success');
       
       // Update history
-      const newHistoryItem = { id: videoId, title: newResult.title, url };
-      const updatedHistory = [newHistoryItem, ...history.filter(item => item.id !== videoId)].slice(0, 5);
+      const newHistoryItem = { id: videoId, title: newResult.title, url, transcript: newResult.transcript };
+      const updatedHistory = [newHistoryItem, ...history.filter(item => item.id !== videoId)];
       setHistory(updatedHistory);
       try {
         localStorage.setItem('transcriptionHistory', JSON.stringify(updatedHistory));
@@ -149,8 +150,20 @@ export default function TranscriptionPage() {
     navigator.clipboard.writeText(result.transcript);
   };
 
-  const handleHistoryClick = (itemUrl: string) => {
-    setUrl(itemUrl);
+  const handleHistoryClick = (item: HistoryItem) => {
+    setUrl(item.url);
+    const videoResultFromHistory: VideoResult = {
+      id: item.id,
+      title: item.title,
+      url: item.url,
+      transcript: item.transcript,
+      duration: 'N/A', // Duration is not stored in history
+      wordCount: item.transcript.split(/\s+/).filter(Boolean).length,
+      readingTime: Math.ceil(item.transcript.split(/\s+/).filter(Boolean).length / 200),
+    };
+    setResult(videoResultFromHistory);
+    setStatus('success');
+    setError(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   
@@ -316,7 +329,7 @@ export default function TranscriptionPage() {
                 <ul className="space-y-2">
                   {history.map(item => (
                     <li key={item.id} className="flex items-center justify-between p-2 rounded-md hover:bg-accent/10">
-                      <button onClick={() => handleHistoryClick(item.url)} disabled={isLoading} className="text-left flex-grow">
+                      <button onClick={() => handleHistoryClick(item)} disabled={isLoading} className="text-left flex-grow">
                         <p className="font-medium truncate">{item.title}</p>
                         <p className="text-sm text-muted-foreground truncate">{item.url}</p>
                       </button>
