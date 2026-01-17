@@ -41,7 +41,7 @@ const transcribeVideoFlow = ai.defineFlow(
 
 Please provide only the transcribed text. Do not include any additional commentary or formatting other than paragraphs for readability. If you are unable to access the video or transcribe it, your output for the transcript should reflect that it was not possible.`,
         },
-        {media: {url: input.url}},
+        {media: {url: input.url, contentType: 'video/mp4'}},
       ],
       output: {
         schema: TranscribeVideoOutputSchema,
