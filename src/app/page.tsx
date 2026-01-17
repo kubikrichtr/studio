@@ -209,6 +209,16 @@ export default function TranscriptionPage() {
     }
   };
 
+  const handleDeleteHistoryItem = (id: string) => {
+    const updatedHistory = history.filter(item => item.id !== id);
+    setHistory(updatedHistory);
+    try {
+      localStorage.setItem('transcriptionHistory', JSON.stringify(updatedHistory));
+    } catch (e) {
+      console.error("Failed to save history to localStorage", e);
+    }
+  };
+
   const isLoading = status === 'processing';
 
   return (
@@ -412,11 +422,23 @@ export default function TranscriptionPage() {
               <CardContent>
                 <ul className="space-y-2">
                   {history.map(item => (
-                    <li key={item.id} className="flex items-center justify-between p-2 rounded-md hover:bg-accent/10">
-                      <button onClick={() => handleHistoryClick(item)} disabled={isLoading} className="text-left flex-grow">
+                    <li key={item.id} className="flex items-center justify-between p-2 rounded-md hover:bg-accent/10 transition-colors">
+                      <button onClick={() => handleHistoryClick(item)} disabled={isLoading} className="text-left flex-grow truncate pr-4">
                         <p className="font-medium truncate">{item.title}</p>
                         <p className="text-sm text-muted-foreground truncate">{item.url}</p>
                       </button>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button variant="ghost" size="icon" onClick={() => handleDeleteHistoryItem(item.id)} disabled={isLoading} className="h-8 w-8 flex-shrink-0">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Smazat položku</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     </li>
                   ))}
                 </ul>
@@ -432,3 +454,5 @@ export default function TranscriptionPage() {
     </div>
   );
 }
+
+    
