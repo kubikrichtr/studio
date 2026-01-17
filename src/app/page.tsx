@@ -13,10 +13,12 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Header } from '@/components/Header';
 import { YoutubeIcon } from '@/components/icons';
-import { Loader2, FileText, Languages, AlertCircle, Clock, ClipboardCopy, Trash2, History } from 'lucide-react';
+import { Loader2, FileText, Languages, AlertCircle, Clock, ClipboardCopy, Trash2, History, MessageSquare } from 'lucide-react';
 import { transcribeVideo } from '@/ai/flows/transcribe-video';
+import { qnaTranscript } from '@/ai/flows/qna-transcript';
 
 type Status = 'idle' | 'processing' | 'success' | 'error';
+type QnaStatus = 'idle' | 'processing' | 'success' | 'error';
 
 type ProgressState = {
   value: number;
@@ -55,6 +57,11 @@ export default function TranscriptionPage() {
   const [language, setLanguage] = useState('cs');
   const [includeTimestamps, setIncludeTimestamps] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [qnaStatus, setQnaStatus] = useState<QnaStatus>('idle');
+  const [qnaError, setQnaError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -82,6 +89,10 @@ export default function TranscriptionPage() {
     setError(null);
     setResult(null);
     setStatus('processing');
+    setQuestion('');
+    setAnswer('');
+    setQnaStatus('idle');
+    setQnaError(null);
 
     if (!videoId) {
       setError('Neplatná URL adresa YouTube videa. Zkontrolujte prosím formát.');
@@ -92,7 +103,7 @@ export default function TranscriptionPage() {
     try {
       setProgress({ value: 20, message: 'Odesílám požadavek na přepis...' });
 
-      const transcriptionResult = await transcribeVideo({ url, contentType: 'video/mp4' });
+      const transcriptionResult = await transcribeVideo({ url });
       
       if (!transcriptionResult || !transcriptionResult.transcript) {
         throw new Error("Přepis se nezdařil. Model nevrátil žádný text.");
@@ -129,6 +140,28 @@ export default function TranscriptionPage() {
         console.error(e);
         setError(e.message || 'Při přepisu videa došlo k chybě.');
         setStatus('error');
+    }
+  };
+  
+  const handleAskQuestion = async () => {
+    if (!question || !result) return;
+    setQnaStatus('processing');
+    setAnswer('');
+    setQnaError(null);
+    try {
+      const response = await qnaTranscript({
+        transcript: result.transcript,
+        question: question,
+      });
+      if (response && response.answer) {
+        setAnswer(response.answer);
+        setQnaStatus('success');
+      } else {
+        throw new Error('AI se nepodařilo odpovědět na otázku.');
+      }
+    } catch (e: any) {
+      setQnaError(e.message || 'Při pokládání dotazu došlo k chybě.');
+      setQnaStatus('error');
     }
   };
 
@@ -300,6 +333,57 @@ export default function TranscriptionPage() {
                     </div>
                     <Button onClick={handleExport}><FileText className="mr-2" /> Exportovat do TXT</Button>
                   </div>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-3 font-headline"><MessageSquare className="h-6 w-6 text-primary"/> Zeptejte se na obsah textu</CardTitle>
+                      <CardDescription>Položte AI otázku týkající se přepsaného textu.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="question-input">Vaše otázka</Label>
+                        <Input
+                          id="question-input"
+                          value={question}
+                          onChange={(e) => setQuestion(e.target.value)}
+                          placeholder="Např. Jaké jsou hlavní body videa?"
+                          disabled={qnaStatus === 'processing'}
+                        />
+                      </div>
+                      <Button onClick={handleAskQuestion} disabled={qnaStatus === 'processing' || !question}>
+                        {qnaStatus === 'processing' ? (
+                          <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Ptám se...</>
+                        ) : 'Položit otázku'}
+                      </Button>
+
+                      {qnaStatus === 'processing' && (
+                        <div className="flex items-center space-x-2 pt-4">
+                           <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                           <p className="text-sm text-muted-foreground">AI přemýšlí...</p>
+                        </div>
+                      )}
+
+                      {qnaStatus === 'error' && qnaError && (
+                        <Alert variant="destructive">
+                          <AlertCircle className="h-4 w-4" />
+                          <AlertTitle>Chyba v odpovědi</AlertTitle>
+                          <AlertDescription>{qnaError}</AlertDescription>
+                        </Alert>
+                      )}
+
+                      {qnaStatus === 'success' && answer && (
+                         <Card className="bg-muted/50 mt-4">
+                            <CardHeader>
+                                <CardTitle className="text-lg">Odpověď AI</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-sm whitespace-pre-wrap">{answer}</p>
+                            </CardContent>
+                         </Card>
+                      )}
+                    </CardContent>
+                  </Card>
+
                 </div>
               )}
             </CardContent>
