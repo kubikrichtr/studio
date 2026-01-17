@@ -50,6 +50,7 @@ const getYouTubeVideoId = (url: string): string | null => {
 
 export default function TranscriptionPage() {
   const [url, setUrl] = useState('');
+  const [customTitle, setCustomTitle] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [progress, setProgress] = useState<ProgressState>({ value: 0, message: '' });
   const [result, setResult] = useState<VideoResult | null>(null);
@@ -112,10 +113,12 @@ export default function TranscriptionPage() {
       const { transcript } = transcriptionResult;
 
       setProgress({ value: 90, message: 'Zpracovávám výsledek...' });
+
+      const title = customTitle.trim() || `Přepis videa - ${videoId.slice(0, 5)}`;
       
       const newResult: VideoResult = {
         id: videoId,
-        title: `Přepis videa - ${videoId.slice(0, 5)}`,
+        title: title,
         duration: 'N/A',
         transcript: transcript,
         wordCount: transcript.split(/\s+/).filter(Boolean).length,
@@ -128,7 +131,7 @@ export default function TranscriptionPage() {
       setStatus('success');
       
       // Update history
-      const newHistoryItem = { id: videoId, title: newResult.title, url, transcript: newResult.transcript };
+      const newHistoryItem = { id: videoId, title: title, url, transcript: newResult.transcript };
       const updatedHistory = [newHistoryItem, ...history.filter(item => item.id !== videoId)];
       setHistory(updatedHistory);
       try {
@@ -185,6 +188,7 @@ export default function TranscriptionPage() {
 
   const handleHistoryClick = (item: HistoryItem) => {
     setUrl(item.url);
+    setCustomTitle(item.title);
     const videoResultFromHistory: VideoResult = {
       id: item.id,
       title: item.title,
@@ -197,6 +201,10 @@ export default function TranscriptionPage() {
     setResult(videoResultFromHistory);
     setStatus('success');
     setError(null);
+    setQuestion('');
+    setAnswer('');
+    setQnaStatus('idle');
+    setQnaError(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   
@@ -233,35 +241,45 @@ export default function TranscriptionPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <div className="flex-grow space-y-2">
-                    <Label htmlFor="youtube-url">URL YouTube videa</Label>
-                    <div className="relative">
-                      <YoutubeIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                      <Input
-                        id="youtube-url"
-                        value={url}
-                        onChange={(e) => setUrl(e.target.value)}
-                        placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-                        className="pl-10"
-                        disabled={isLoading}
-                      />
+                <div className="space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="youtube-url">URL YouTube videa</Label>
+                        <div className="relative">
+                            <YoutubeIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                            <Input
+                                id="youtube-url"
+                                value={url}
+                                onChange={(e) => setUrl(e.target.value)}
+                                placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                                className="pl-10"
+                                disabled={isLoading}
+                            />
+                        </div>
                     </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="language">Jazyk</Label>
-                    <Select value={language} onValueChange={setLanguage} disabled={isLoading}>
-                      <SelectTrigger className="w-full sm:w-[150px]" id="language">
-                        <Languages className="mr-2" />
-                        <SelectValue placeholder="Vyberte jazyk" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="cs">Čeština</SelectItem>
-                        <SelectItem value="en">Angličtina</SelectItem>
-                        <SelectItem value="sk">Slovenština</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="custom-title">Vlastní název (volitelné)</Label>
+                        <Input
+                            id="custom-title"
+                            value={customTitle}
+                            onChange={(e) => setCustomTitle(e.target.value)}
+                            placeholder="Např. Moje prezentace o AI"
+                            disabled={isLoading}
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="language">Jazyk</Label>
+                        <Select value={language} onValueChange={setLanguage} disabled={isLoading}>
+                            <SelectTrigger className="w-full sm:w-[180px]" id="language">
+                                <Languages className="mr-2" />
+                                <SelectValue placeholder="Vyberte jazyk" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="cs">Čeština</SelectItem>
+                                <SelectItem value="en">Angličtina</SelectItem>
+                                <SelectItem value="sk">Slovenština</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
 
                 {videoId && (
@@ -454,5 +472,3 @@ export default function TranscriptionPage() {
     </div>
   );
 }
-
-    
